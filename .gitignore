@@ -1,0 +1,25 @@
+﻿# Environnement virtuel & caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Modèles lourds & caches Hugging Face (ne pas push sur GitHub)
+models/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+huggingface_cache/
+
+# Fichiers temporaires / système / IDE
+.env
+.vscode/
+.idea/
+*.log
+Thumbs.db
+Desktop.ini
