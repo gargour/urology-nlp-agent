@@ -10,18 +10,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt pyproject.toml* ./
-
-RUN pip install --no-cache-dir --upgrade pip && \
-    if [ -f requirements.txt ]; then \
-        pip install --no-cache-dir -r requirements.txt; \
-    else \
-        pip install --no-cache-dir fastapi uvicorn gradio requests torch transformers pydantic numpy; \
-    fi
+COPY requirements-runtime.txt ./
+RUN pip install --no-cache-dir --retries 10 --timeout 120 --upgrade pip && \
+    pip install --no-cache-dir --retries 10 --timeout 120 --index-url https://download.pytorch.org/whl/cpu torch && \
+    pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-runtime.txt
 
 COPY src/ ./src/
 COPY models/ner-v5/ ./models/ner-v5/
