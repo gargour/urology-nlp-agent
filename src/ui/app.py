@@ -390,4 +390,4 @@ def build_app() -> tuple[gr.Blocks, gr.themes.Base, str]:
 
 if __name__ == "__main__":
     app, theme, css = build_app()
-    app.launch(server_name="127.0.0.1", server_port=7860, theme=theme, css=css)
+    app.launch(server_name=os.getenv("GRADIO_SERVER_NAME", "127.0.0.1"), server_port=int(os.getenv("GRADIO_SERVER_PORT", "7860")), theme=theme, css=css)
