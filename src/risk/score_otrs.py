@@ -7,6 +7,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from src.models.multitask_risk import predict_multitask_risk
+
 
 @dataclass
 class OTRSResult:
@@ -15,13 +17,14 @@ class OTRSResult:
     sub_scores: dict[str, float]
     contributing_factors: list[str] = field(default_factory=list)
     metrics: dict[str, Any] = field(default_factory=dict)
+    multitask_risk: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 def _sigmoid(x: float) -> float:
-    return 1.0 / (1.0 + math.exp(-max(-10.0, min(10.0, x))))
+    return 1.0 / (1.0 + math.exp(-max(-12.0, min(12.0, x))))
 
 
 def _extract_numeric_measurements(nodes: list[dict[str, Any]]) -> dict[str, float | None]:
@@ -141,6 +144,8 @@ def compute_otrs(graph_dict: dict[str, Any]) -> OTRSResult:
     else:
         risk_level = "LOW"
 
+    mt_pred = predict_multitask_risk(graph_dict).to_dict()
+
     return OTRSResult(
         score_otrs=otrs,
         risk_level=risk_level,
@@ -157,6 +162,7 @@ def compute_otrs(graph_dict: dict[str, Any]) -> OTRSResult:
             "num_risk_edges": len(risk_edges),
             **meas,
         },
+        multitask_risk=mt_pred,
     )
 
 
@@ -171,5 +177,6 @@ if __name__ == "__main__":
     out_path = Path("data/processed/sample_otrs_result.json")
     out_path.write_text(json.dumps(result.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"OTRS = {result.score_otrs:.4f} ({result.risk_level}) -> {out_path}")
+    print("Multitask :", json.dumps(result.multitask_risk, ensure_ascii=False))
     for f in result.contributing_factors:
         print(f" - {f}")

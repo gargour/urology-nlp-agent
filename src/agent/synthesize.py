@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from src.graph.build_graph import build_patient_graph
+from src.rag.guidelines_kb import UrologyGuidelinesRAG, check_entity_factuality
 from src.risk.score_otrs import compute_otrs
 
 
@@ -18,6 +19,8 @@ class ClinicalDecisionSupportReport:
     clinical_highlights: list[str]
     decision_support_recommendations: list[str]
     graph_summary: dict[str, Any] = field(default_factory=dict)
+    retrieved_guidelines: list[dict[str, Any]] = field(default_factory=list)
+    factuality_check: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -27,9 +30,12 @@ class ClinicalDecisionSupportReport:
             "## Synthèse Opératoire & Aide à la Décision Clinique",
             f"- **Score OTRS :** `{self.otrs_score:.4f}` (**{self.risk_level}**)",
             f"- **Langue détectée :** `{self.language}`",
-            "",
-            "### Entités Clés Extraites",
         ]
+        if self.factuality_check:
+            f_score = self.factuality_check.get("factuality_score", 1.0)
+            lines.append(f"- **Ancrage entités (factualité) :** `{f_score:.2%}`")
+
+        lines.extend(["", "### Entités Clés Extraites"])
         for label, items in self.operative_summary.items():
             val_str = ", ".join(items) if items else "Non mentionné"
             lines.append(f"- **{label}** : {val_str}")
@@ -41,6 +47,13 @@ class ClinicalDecisionSupportReport:
         lines.extend(["", "### Recommandations d'Aide à la Décision"])
         for rec in self.decision_support_recommendations:
             lines.append(f"- {rec}")
+
+        if self.retrieved_guidelines:
+            lines.extend(["", "### Repères Guidelines (EAU / HAS)"])
+            for g in self.retrieved_guidelines:
+                src = g.get("source", "EAU / HAS")
+                txt = g.get("text", "")
+                lines.append(f"- **{src}** : {txt}")
 
         return "\n".join(lines)
 
@@ -62,8 +75,9 @@ def synthesize_operative_report(
     ner_result: dict[str, Any],
     graph_dict: dict[str, Any] | None = None,
     otrs_dict: dict[str, Any] | None = None,
+    rag_engine: UrologyGuidelinesRAG | None = None,
 ) -> ClinicalDecisionSupportReport:
-    """Construit une synthèse structurée et des pistes d'aide à la décision à partir de NER + Graphe + OTRS."""
+    """Construit une synthèse structurée, un ancrage RAG EAU/HAS et un contrôle de factualité."""
     if graph_dict is None:
         graph_obj = build_patient_graph(ner_result, source_text=text)
         graph_dict = graph_obj.to_dict()
@@ -121,6 +135,18 @@ def synthesize_operative_report(
         "Outil d'aide à la décision : toute conclusion clinique doit être validée par le chirurgien urologue référent."
     )
 
+    rag = rag_engine or UrologyGuidelinesRAG()
+    query_parts = [
+        *grouped["GESTE"],
+        *grouped["ORGANE"],
+        *grouped["BIOMARQUEUR"],
+        *grouped["COMPLICATION"],
+        *factors[:2],
+        text[:240],
+    ]
+    rag_hits = [g.to_dict() for g in rag.retrieve(" ".join(query_parts), top_k=2)]
+    fact_check = check_entity_factuality(source_text=text, entities=entities)
+
     return ClinicalDecisionSupportReport(
         language=str(ner_result.get("language", graph_dict.get("language", "unknown"))),
         otrs_score=otrs_score,
@@ -129,6 +155,8 @@ def synthesize_operative_report(
         clinical_highlights=factors,
         decision_support_recommendations=recommendations,
         graph_summary=graph_dict.get("metadata", {}),
+        retrieved_guidelines=rag_hits,
+        factuality_check=fact_check,
     )
 
 

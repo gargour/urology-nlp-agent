@@ -25,6 +25,7 @@ class AnalyzeResponse(BaseModel):
     entities: list[dict[str, Any]]
     grouped_entities: dict[str, list[str]]
     otrs: dict[str, Any]
+    multitask_risk: dict[str, Any]
     synthesis: dict[str, Any]
     markdown_report: str
     graph: dict[str, Any] | None = None
@@ -42,8 +43,8 @@ def _load_ner_extractor() -> Any:
 
 app = FastAPI(
     title="Urology Operative NLP & Clinical Decision Support API",
-    version="0.1.0",
-    description="Pipeline NER (ner-v5) -> Patient Entity Graph -> OTRS Score -> Operative Synthesis",
+    version="0.2.0",
+    description="Pipeline NER (ner-v5) -> Patient Entity Graph -> OTRS & Multitask Risk -> Operative Synthesis",
 )
 
 
@@ -95,6 +96,7 @@ def analyze_report(payload: AnalyzeRequest) -> AnalyzeResponse:
         entities=list(ner_out.get("entities", [])),
         grouped_entities=report.operative_summary,
         otrs=otrs_dict,
+        multitask_risk=otrs_dict.get("multitask_risk", {}),
         synthesis=report.to_dict(),
         markdown_report=report.to_markdown(),
         graph=graph_dict if payload.include_graph else None,
