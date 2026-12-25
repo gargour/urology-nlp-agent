@@ -33,7 +33,7 @@ def _extract_numeric_measurements(nodes: list[dict[str, Any]]) -> dict[str, floa
         if n.get("label") != "MESURE":
             continue
         text = str(n.get("text", "")).lower().replace(",", ".")
-        m = re.search(r"(\d+(?:\.\d+)?)\s*(min|mn|m|h|hr|ml|l|ng/ml|mg/l)", text)
+        m = re.search(r"(\d+(?:\.\d+)?)\s*(min|mn|h|hr|ml|l|ng/ml|mg/l)\b", text)
         if not m:
             continue
         val = float(m.group(1))
